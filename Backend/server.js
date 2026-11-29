@@ -388,21 +388,46 @@ app.post("/api/posts", authenticateToken, upload.single("image"), async (req, re
     }
 });
 
-// Lấy tất cả bài đăng
-
+function escapeRegex(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 // Lấy danh sách bài đăng theo Cursor Pagination
+
 app.get("/api/posts", async (req, res) => {
     try {
-        // 1. Giới hạn số bài viết mỗi lần tải
         const limit = Math.min(
             Math.max(parseInt(req.query.limit) || 12, 1),
             30
         );
 
-        // 2. Tạo điều kiện truy vấn
-        let filter = {};
+        const conditions = [];
 
-        // 3. Nếu có cursor, lấy những bài cũ hơn cursor
+        // 1. Tìm theo caption hoặc username
+        const q = String(req.query.q || "").trim();
+        console.log("Từ khóa tìm kiếm:", req.query.q);
+        console.log("Từ khóa sau xử lý:", q);
+
+        if (q) {
+            const regex = new RegExp(escapeRegex(q), "i");
+
+            const users = await User.find({
+                username: regex
+            }).select("_id").lean();
+
+            const searchConditions = [
+                { caption: regex }
+            ];
+
+            if (users.length > 0) {
+                searchConditions.push({
+                    author: { $in: users.map(user => user._id) }
+                });
+            }
+
+            conditions.push({ $or: searchConditions });
+        }
+
+        // 2. Xử lý Cursor
         if (req.query.cursor) {
             let cursorData;
 
@@ -429,7 +454,7 @@ app.get("/api/posts", async (req, res) => {
                 });
             }
 
-            filter = {
+            conditions.push({
                 $or: [
                     { createdAt: { $lt: cursorDate } },
                     {
@@ -437,21 +462,26 @@ app.get("/api/posts", async (req, res) => {
                         _id: { $lt: new mongoose.Types.ObjectId(cursorId) }
                     }
                 ]
-            };
+            });
         }
 
-        // 4. Lấy limit + 1 để xác định còn bài viết hay không
+        // 3. Kết hợp các điều kiện
+        const filter = conditions.length > 0
+            ? { $and: conditions }
+            : {};
+
+        // 4. Lấy dữ liệu
         const results = await Post.find(filter)
             .populate("author", "username")
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit + 1)
             .lean();
 
-        // 5. Xác định còn dữ liệu không
+        // 5. Kiểm tra còn bài viết
         const hasMore = results.length > limit;
         const posts = results.slice(0, limit);
 
-        // 6. Tạo cursor tiếp theo
+        // 6. Tạo Cursor tiếp theo
         let nextCursor = null;
 
         if (hasMore && posts.length > 0) {
