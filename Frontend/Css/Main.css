@@ -219,18 +219,33 @@ button, input {
     max-width: 1600px;
     padding: 0 24px;
     margin: 100px auto 30px;
-    columns: 4;
-    column-gap: 12px;
+
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.art-column {
+    flex: 1;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .art-card {
-    display: inline-block;
+    display: block;
     width: 100%;
-    break-inside: avoid;
-    margin-bottom: 12px;
+    min-width: 0;
+    margin: 0;
+
     border-radius: 12px;
     overflow: hidden;
+
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
+
 .art-card img {
     display: block;
     width: 100%;
@@ -247,7 +262,7 @@ button, input {
 
 .art-card:hover {
     transform: translateY(-4px) scale(1.015);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.15);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.15);
     position: relative;
     z-index: 2;
 }
@@ -321,9 +336,10 @@ button, input {
 ============================== */
 @media screen and (max-width: 1024px) {
     .art-gallery {
-        columns: 3;
-        padding: 0 18px;
-        column-gap: 14px;
+    margin-top: 84px;
+    padding: 0 12px;
+    gap: 12px;
+}
     }
 
     .bar {
@@ -334,7 +350,7 @@ button, input {
     .search-bar {
         width: 25%;
     }
-}
+
 
 /* ==============================
    8. MOBILE
@@ -390,11 +406,9 @@ button, input {
     }
 
     .art-gallery {
-        margin-top: 84px;
-        padding: 0 12px;
-        columns: 2;
-        column-gap: 12px;
-    }
+    gap: 12px;
+    padding: 0 12px;
+        }
 
     .art-card {
         margin-bottom: 12px;
@@ -534,4 +548,17 @@ button, input {
     grid-column: 1 / -1;
     color: #777;
     font-size: 14px;
+}
+#artGallery {
+    width: min(1600px, calc(100vw - 48px));
+    max-width: none;
+    flex: 0 0 min(1600px, calc(100vw - 48px));
+}
+.gallery-loader {
+    width: min(1600px, calc(100vw - 48px));
+    max-width: none;
+    margin: 0 auto;
+    text-align: center;
+    white-space: normal;
+    box-sizing: border-box;
 }

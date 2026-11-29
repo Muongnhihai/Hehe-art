@@ -16,13 +16,53 @@ let searchTimer = null;
 let activeController = null;
 let requestId = 0;
 
+let galleryColumns = [];
+let allCards = [];
+
 // Khu vực thông báo tải
 const loader = document.createElement("div");
 loader.textContent = "Đang tải tranh...";
-loader.style.cssText = "text-align:center;padding:16px;grid-column:1/-1;";
+loader.className = "gallery-loader";
+loader.style.cssText = "text-align:center;padding:16px;box-sizing:border-box;";
 
 if (gallery) {
-    gallery.insertAdjacentElement("afterend", loader);
+    gallery.parentElement.appendChild(loader);
+}
+
+// Xác định số cột theo màn hình
+function getColumnCount() {
+    if (window.innerWidth <= 1024) return 3;
+    return 4;
+}
+
+// Tạo các cột gallery
+function createGalleryColumns() {
+    if (!gallery) return;
+
+    gallery.replaceChildren();
+    galleryColumns = [];
+
+    const columnCount = getColumnCount();
+
+    for (let i = 0; i < columnCount; i++) {
+        const column = document.createElement("div");
+        column.className = "art-column";
+
+        gallery.appendChild(column);
+        galleryColumns.push(column);
+    }
+}
+
+// Tạo lại cột khi kích thước màn hình thay đổi
+function updateGalleryColumns() {
+    if (!gallery || galleryColumns.length === getColumnCount()) return;
+
+    createGalleryColumns();
+
+    allCards.forEach((card, index) => {
+        const columnIndex = index % galleryColumns.length;
+        galleryColumns[columnIndex].appendChild(card);
+    });
 }
 
 // Tạo thẻ tranh
@@ -54,6 +94,7 @@ function createArtCard(post) {
     caption.textContent = post.caption || "";
 
     card.append(img, author, caption);
+
     return card;
 }
 
@@ -71,12 +112,10 @@ async function loadGallery() {
     try {
         let url = `${API_URL}/api/posts?limit=${LIMIT}`;
 
-        // Thêm cursor nếu đang tải trang tiếp theo
         if (nextCursor) {
             url += `&cursor=${encodeURIComponent(nextCursor)}`;
         }
 
-        // Thêm từ khóa tìm kiếm
         if (searchKeyword) {
             url += `&q=${encodeURIComponent(searchKeyword)}`;
         }
@@ -91,7 +130,7 @@ async function loadGallery() {
 
         const data = await res.json();
 
-        // Bỏ qua kết quả của request cũ
+        // Bỏ qua request cũ
         if (currentId !== requestId) return;
 
         if (!data || !Array.isArray(data.posts)) {
@@ -103,38 +142,33 @@ async function loadGallery() {
         console.log("Còn bài viết không:", data.hasMore);
         console.log("Cursor tiếp theo:", data.nextCursor);
 
-        const fragment = document.createDocumentFragment();
-
+        // Đưa từng tranh vào cột riêng
         data.posts.forEach(post => {
-            fragment.appendChild(createArtCard(post));
-        });
+            const card = createArtCard(post);
 
-        gallery.appendChild(fragment);
+            const columnIndex = allCards.length % galleryColumns.length;
+            galleryColumns[columnIndex].appendChild(card);
+
+            allCards.push(card);
+        });
 
         nextCursor = data.nextCursor;
         hasMore = data.hasMore === true;
 
         if (!hasMore) {
-            if (gallery.children.length === 0) {
-                loader.textContent = searchKeyword
-                    ? "Không tìm thấy tranh phù hợp!"
-                    : "Chưa có tranh nào được đăng!";
-            } else {
-                loader.textContent = searchKeyword
-                    ? "Đã hiển thị hết kết quả!"
-                    : "Bạn đã xem hết tranh rồi!";
-            }
-
+            loader.style.display = "none";
             observer.disconnect();
         } else {
+            loader.style.display = "block";
             loader.textContent = "";
-        }
+}
 
     } catch (err) {
         if (err.name === "AbortError") return;
 
         if (currentId === requestId) {
             console.error("Không tải được Gallery:", err);
+
             loader.textContent = "Không tải được tranh. Nhấn để thử lại.";
             loader.style.cursor = "pointer";
 
@@ -181,8 +215,9 @@ if (searchInput && gallery) {
             nextCursor = null;
             hasMore = true;
 
-            // Xóa tranh cũ
-            gallery.replaceChildren();
+            // Xóa tranh cũ và tạo lại cột
+            allCards = [];
+            createGalleryColumns();
 
             // Hiện lại loader
             loader.style.display = "block";
@@ -196,7 +231,6 @@ if (searchInput && gallery) {
             // Kích hoạt lại infinite scroll
             observer.observe(loader);
 
-            // Tải kết quả mới
             loadGallery();
 
         }, 300);
@@ -232,16 +266,24 @@ if (gallery && lightbox && lightboxImage && lightboxAuthor && closeLightbox) {
     closeLightbox.addEventListener("click", closeArtLightbox);
 
     lightbox.addEventListener("click", function(e) {
-        if (e.target === lightbox) closeArtLightbox();
+        if (e.target === lightbox) {
+            closeArtLightbox();
+        }
     });
 
     document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape") closeArtLightbox();
+        if (e.key === "Escape") {
+            closeArtLightbox();
+        }
     });
 }
 
+// Khi đổi kích thước màn hình
+window.addEventListener("resize", updateGalleryColumns);
+
 // BẮT ĐẦU
 if (gallery) {
+    createGalleryColumns();
     observer.observe(loader);
     loadGallery();
 }
