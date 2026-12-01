@@ -39,10 +39,81 @@
 
         <div id="artLightbox" class="art-lightbox">
             <button id="closeLightbox" class="lightbox-close" aria-label="Đóng">&times;</button>
-            <img id="lightboxImage" src="" alt="Tranh phóng to">
+
+            <div class="art-detail">
+                <!-- BÊN TRÁI: ẢNH TRANH -->
+                <div class="art-detail-image">
+                    <img id="lightboxImage" src="" alt="Tranh phóng to">
+                </div>
+
+                <!-- BÊN PHẢI: THÔNG TIN VÀ TƯƠNG TÁC -->
+                <div class="art-detail-sidebar">
+
+                    <!-- Tác giả -->
+                    <div class="art-detail-header">
+                    <div class="art-detail-user">
+                        <img id="lightboxAvatar" src="" alt="Avatar tác giả">
+
+                        <div class="art-detail-user-info">
             <p id="lightboxAuthor"></p>
+            <span id="lightboxUsername"></span>
         </div>
     </div>
+
+    <button type="button" id="lightboxFollowBtn" class="follow-btn">
+        Follow
+    </button>
+</div>
+
+                    <!-- Tim và yêu thích -->
+                    <div class="art-detail-actions">
+                        <button type="button" id="lightboxLikeBtn" class="detail-action">
+                            <span class="like-icon">♡</span>
+                            <span id="lightboxLikeCount">0</span>
+                        </button>
+
+                        <button type="button" id="lightboxFavoriteBtn" class="detail-action">
+                            <span class="favorite-icon">♧</span>
+                            <span>Lưu</span>
+                        </button>
+
+                        <button type="button" id="lightboxShareBtn" class="detail-action">
+                            <span>↗</span>
+                            <span>Chia sẻ</span>
+                        </button>
+                    </div>
+
+                    <!-- Caption -->
+                    <div class="art-detail-caption">
+                        <p id="lightboxCaption"></p>
+                    </div>
+
+                    <!-- Bình luận -->
+                    <div class="art-detail-comments">
+                        <h3>Bình luận</h3>
+
+                        <div id="lightboxComments" class="comments-list">
+                            <p class="comments-empty">Chưa có bình luận nào.</p>
+                        </div>
+                    </div>
+
+                    <!-- Nhập bình luận -->
+                    <form id="lightboxCommentForm" class="comment-form">
+                        <textarea
+                            id="lightboxCommentInput"
+                            placeholder="Viết bình luận..."
+                            rows="2"
+                            maxlength="1000"
+                        ></textarea>
+
+                        <button type="submit" id="lightboxCommentSubmit">
+                            Gửi
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+</div>
 
     <script src="./Frontend/Java/Main.js"></script>
     <script src="./Frontend/Java/navbar.js"></script>

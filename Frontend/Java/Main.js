@@ -68,7 +68,8 @@ function updateGalleryColumns() {
 // Tạo thẻ tranh
 function createArtCard(post) {
     const card = document.createElement("article");
-    card.className = "art-card";
+    card.className = "art-card"
+    card.postData = post;;
 
     const img = document.createElement("img");
     img.src = post.imageUrl;
@@ -251,11 +252,30 @@ if (gallery && lightbox && lightboxImage && lightboxAuthor && closeLightbox) {
         const card = img.closest(".art-card");
         const author = card?.querySelector(".art-author");
 
+        
+        const post = img.closest(".art-card")?.postData;
+
         lightboxImage.src = img.src;
         lightboxImage.alt = img.alt || "Tranh phóng to";
-        lightboxAuthor.textContent = author?.textContent || "";
+
+        lightboxAuthor.textContent = post?.author?.displayName
+            || post?.author?.username
+            || author?.textContent
+            || "Người dùng";
+
+        document.getElementById("lightboxUsername").textContent =
+            post?.author?.username
+                ? "@" + post.author.username
+                : "";
+
+        document.getElementById("lightboxCaption").textContent =
+            post?.caption || "";
+
+        document.getElementById("lightboxAvatar").src =
+            post?.author?.avatarUrl || "";
 
         lightbox.classList.add("active");
+
     });
 
     function closeArtLightbox() {

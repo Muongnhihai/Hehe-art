@@ -448,6 +448,355 @@ button, input {
     }
 }
 
+/* =========================
+   ART DETAIL / LIGHTBOX
+========================= */
+
+.art-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: none;
+    align-items: center;
+    justify-content: center;
+
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(5px);
+}
+
+.art-lightbox.active {
+    display: flex;
+}
+
+/* Khung chi tiết tranh */
+.art-detail {
+    width: min(1200px, 100%);
+    height: min(800px, calc(100vh - 48px));
+
+    display: flex;
+    overflow: hidden;
+
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.3);
+}
+
+/* Bên trái: ảnh */
+.art-detail-image {
+    flex: 1;
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+    background: #f4f4f4;
+}
+
+.art-detail-image img {
+    display: block;
+
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+/* Bên phải: thông tin */
+.art-detail-sidebar {
+    width: 380px;
+    flex: 0 0 380px;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 24px;
+    background: #fff;
+    overflow: hidden;
+}
+
+/* Tác giả */
+.art-detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#lightboxAuthor {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #222;
+    overflow-wrap: anywhere;
+}
+
+/* Nút Follow */
+.follow-btn {
+    flex-shrink: 0;
+
+    padding: 9px 18px;
+    border: none;
+    border-radius: 20px;
+
+    background: #4b9b89;
+    color: #fff;
+
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    transition: background 0.2s ease;
+}
+
+.follow-btn:hover {
+    background: #3c8575;
+}
+
+/* Tim, lưu, chia sẻ */
+.art-detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    margin: 22px 0;
+    padding-bottom: 18px;
+
+    border-bottom: 1px solid #eee;
+}
+
+.detail-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    padding: 9px 12px;
+    border: none;
+    border-radius: 10px;
+
+    background: #f5f5f5;
+    color: #333;
+
+    font-size: 14px;
+    cursor: pointer;
+
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.detail-action:hover {
+    background: #eaeaea;
+    transform: translateY(-1px);
+}
+
+.like-icon,
+.favorite-icon {
+    font-size: 22px;
+    line-height: 1;
+}
+
+/* Caption */
+.art-detail-caption {
+    padding-bottom: 18px;
+    border-bottom: 1px solid #eee;
+}
+
+#lightboxCaption {
+    margin: 0;
+
+    color: #333;
+    font-size: 14px;
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+}
+
+/* Bình luận */
+.art-detail-comments {
+    flex: 1;
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    padding-top: 18px;
+    overflow: hidden;
+}
+
+.art-detail-comments h3 {
+    margin: 0 0 16px;
+
+    color: #222;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.comments-list {
+    flex: 1;
+    min-height: 0;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.comments-empty {
+    margin: 0;
+
+    color: #888;
+    font-size: 14px;
+    text-align: center;
+}
+
+/* Form bình luận */
+.comment-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+
+    margin-top: 16px;
+    padding-top: 14px;
+
+    border-top: 1px solid #eee;
+}
+
+#lightboxCommentInput {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    outline: none;
+
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+#lightboxCommentInput:focus {
+    border-color: #4b9b89;
+}
+
+#lightboxCommentSubmit {
+    padding: 11px 16px;
+    border: none;
+    border-radius: 12px;
+
+    background: #4b9b89;
+    color: #fff;
+
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#lightboxCommentSubmit:hover {
+    background: #3c8575;
+}
+
+/* Nút đóng */
+.lightbox-close {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    z-index: 2;
+
+    width: 44px;
+    height: 44px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: none;
+    border-radius: 50%;
+
+    background: rgba(30, 30, 30, 0.75);
+    color: #fff;
+
+    font-size: 32px;
+    line-height: 1;
+    cursor: pointer;
+
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.lightbox-close:hover {
+    background: #333;
+    transform: scale(1.05);
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+/* Màn hình vừa */
+@media (max-width: 900px) {
+    .art-detail-sidebar {
+        width: 320px;
+        flex-basis: 320px;
+        padding: 20px;
+    }
+
+    .art-detail-image {
+        padding: 14px;
+    }
+}
+
+/* Điện thoại */
+@media (max-width: 650px) {
+    .art-lightbox {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    .art-detail {
+        width: 100%;
+        height: 100%;
+        max-height: 100vh;
+
+        flex-direction: column;
+        border-radius: 0;
+    }
+
+    .art-detail-image {
+        flex: 0 0 45%;
+        min-height: 180px;
+        padding: 12px;
+    }
+
+    .art-detail-sidebar {
+        width: 100%;
+        flex: 1 1 auto;
+        padding: 18px;
+    }
+
+    .art-detail-actions {
+        margin: 14px 0;
+        padding-bottom: 14px;
+    }
+
+    .art-detail-caption {
+        padding-bottom: 14px;
+    }
+
+    .art-detail-comments {
+        padding-top: 14px;
+    }
+
+    .lightbox-close {
+        top: 12px;
+        right: 12px;
+    }
+}
+
 /* ==============================
    9. SMALL MOBILE
 ============================== */
@@ -561,4 +910,64 @@ button, input {
     text-align: center;
     white-space: normal;
     box-sizing: border-box;
+}
+
+/* Avatar và thông tin người đăng */
+.art-detail-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+#lightboxAvatar {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+
+    border-radius: 50%;
+    object-fit: cover;
+
+    background: #eee;
+}
+
+.art-detail-user-info {
+    min-width: 0;
+}
+
+.art-detail-user-info p {
+    margin: 0;
+
+    font-size: 15px;
+    font-weight: 600;
+    color: #222;
+
+    overflow-wrap: anywhere;
+}
+
+#lightboxUsername {
+    display: block;
+    margin-top: 3px;
+
+    font-size: 12px;
+    color: #888;
+
+    overflow-wrap: anywhere;
+}
+
+/* Caption */
+.art-detail-caption {
+    padding: 16px 0;
+    border-bottom: 1px solid #eee;
+}
+
+#lightboxCaption {
+    margin: 0;
+
+    font-size: 14px;
+    line-height: 1.6;
+    color: #333;
+
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
