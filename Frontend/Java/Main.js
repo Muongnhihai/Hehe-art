@@ -355,9 +355,26 @@ if (gallery && lightbox && lightboxImage && lightboxAuthor && closeLightbox) {
 // Khi đổi kích thước màn hình
 window.addEventListener("resize", updateGalleryColumns);
 
+// CHẾ ĐỘ KIỂM TRA: thêm ?debug=1 vào địa chỉ trang để xem chiều rộng màn hình và số cột
+if (new URLSearchParams(location.search).get("debug") === "1") {
+    const badge = document.createElement("div");
+    badge.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;"
+        + "background:rgba(0,0,0,0.8);color:#fff;font:12px/1.4 monospace;"
+        + "padding:6px 8px;border-radius:6px;pointer-events:none;";
+
+    const updateBadge = () => {
+        badge.textContent = `Main.js v4 | rộng ${window.innerWidth}px | cột ${document.querySelectorAll(".art-column").length} | dpr ${window.devicePixelRatio}`;
+    };
+
+    updateBadge();
+    setTimeout(updateBadge, 300);
+    window.addEventListener("resize", () => setTimeout(updateBadge, 100));
+    document.body.appendChild(badge);
+}
+
 // BẮT ĐẦU
 if (gallery) {
     createGalleryColumns();
     observer.observe(loader);
     loadGallery();
-}S
+}
