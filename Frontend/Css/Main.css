@@ -1,4 +1,3 @@
-
 /* ==============================
    1. GLOBAL
 ============================== */
@@ -970,4 +969,288 @@ button, input {
 
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* ==============================
+   10. POST INTERACTION (Like + Bình luận)
+   Chỉ dùng <div>/<span> cho nội dung trong Lightbox vì rule cũ
+   ".art-lightbox p" và ".art-lightbox img" ảnh hưởng mọi <p>, <img> bên trong.
+============================== */
+
+/* Like */
+.detail-action:focus-visible,
+.follow-btn:focus-visible,
+.comment-delete:focus-visible,
+.comments-more:focus-visible,
+.comments-retry:focus-visible,
+#lightboxCommentSubmit:focus-visible {
+    outline: 2px solid #4b9b89;
+    outline-offset: 2px;
+}
+
+.detail-action .like-icon {
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.detail-action.active {
+    background: #e5f2eb;
+    color: #3c8575;
+}
+
+.detail-action.active .like-icon {
+    color: #4b9b89;
+    transform: scale(1.12);
+}
+
+/* Thông báo trạng thái */
+.interaction-status {
+    font-size: 13px;
+    line-height: 1.4;
+    color: #666;
+    overflow-wrap: anywhere;
+}
+
+.interaction-status[hidden] {
+    display: none;
+}
+
+.interaction-status.is-error {
+    color: #b3412f;
+}
+
+.interaction-status.is-success {
+    color: #3c8575;
+}
+
+.interaction-status a {
+    color: #3c8575;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.art-detail-actions + .interaction-status {
+    margin: -8px 0 12px;
+}
+
+/* Caption dài không được đẩy mất vùng bình luận */
+.art-detail-sidebar .art-detail-caption {
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+/* Danh sách bình luận */
+.comments-total {
+    color: #888;
+    font-weight: 400;
+    font-size: 14px;
+}
+
+.art-detail-sidebar .comments-empty,
+.art-detail-sidebar .comments-state {
+    padding: 16px 0;
+    color: #888;
+    font-size: 14px;
+    text-align: center;
+}
+
+.art-detail-sidebar .comments-state.is-error {
+    color: #b3412f;
+}
+
+.comment-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+}
+
+.art-detail .comment-avatar {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+    border-radius: 50%;
+    background: #e5f2eb;
+    color: #3c8575;
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.art-detail .comment-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.comment-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.comment-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.comment-name {
+    color: #222;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.comment-time {
+    color: #888;
+    font-size: 12px;
+}
+
+.comment-text {
+    margin-top: 2px;
+    color: #333;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.comment-delete {
+    margin-left: auto;
+    padding: 2px 6px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #888;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.comment-delete:hover {
+    background: #f5f5f5;
+    color: #333;
+}
+
+.comment-delete.confirm {
+    color: #b3412f;
+    font-weight: 600;
+}
+
+.comment-delete:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.comments-more,
+.comments-retry {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 10px;
+    background: #f5f5f5;
+    color: #333;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.comments-more {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+}
+
+.comments-more:hover,
+.comments-retry:hover {
+    background: #eaeaea;
+}
+
+.comments-more:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+/* Form bình luận */
+.comment-compose {
+    background: #fff;
+}
+
+.comment-form-meta {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 18px;
+    margin-top: 6px;
+}
+
+.comment-form-meta .interaction-status {
+    flex: 1;
+    min-width: 0;
+}
+
+.comment-counter {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: #aaa;
+    font-size: 12px;
+}
+
+#lightboxCommentInput:disabled {
+    background: #f5f5f5;
+    cursor: not-allowed;
+}
+
+#lightboxCommentSubmit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Điện thoại: cả sidebar cuộn, danh sách bình luận có chiều cao giới hạn */
+@media (max-width: 650px) {
+    .art-detail-sidebar {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .art-detail-sidebar .art-detail-caption {
+        max-height: 80px;
+        flex-shrink: 0;
+    }
+
+    .art-detail-header,
+    .art-detail-actions {
+        flex-shrink: 0;
+    }
+
+    .art-detail-comments {
+        flex: 1 0 auto;
+        overflow: visible;
+    }
+
+    .comments-list {
+        flex: none;
+        min-height: 80px;
+        max-height: 240px;
+    }
+
+    .comment-compose {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detail-action .like-icon {
+        transition: none;
+    }
 }

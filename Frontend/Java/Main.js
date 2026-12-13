@@ -121,8 +121,17 @@ async function loadGallery() {
             url += `&q=${encodeURIComponent(searchKeyword)}`;
         }
 
+        // Gửi token (nếu có) để server trả về trạng thái Like của người đang xem
+        const headers = {};
+        const token = localStorage.getItem("token");
+
+        if (token) {
+            headers.Authorization = `Bearer ${token}`;
+        }
+
         const res = await fetch(url, {
-            signal: controller.signal
+            signal: controller.signal,
+            headers
         });
 
         if (!res.ok) {
@@ -271,16 +280,29 @@ if (gallery && lightbox && lightboxImage && lightboxAuthor && closeLightbox) {
         document.getElementById("lightboxCaption").textContent =
             post?.caption || "";
 
-        document.getElementById("lightboxAvatar").src =
-            post?.author?.avatarUrl || "";
+        const lightboxAvatar = document.getElementById("lightboxAvatar");
+
+        if (post?.author?.avatarUrl) {
+            lightboxAvatar.src = post.author.avatarUrl;
+        } else {
+            // Ảnh trong suốt 1x1: chỉ hiện vòng tròn nền xám, không hiện icon ảnh vỡ
+            lightboxAvatar.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        }
 
         lightbox.classList.add("active");
+
+        // Thông báo cho module Like/Comment (Interaction.js)
+        document.dispatchEvent(new CustomEvent("lightbox:open", {
+            detail: { post, card }
+        }));
 
     });
 
     function closeArtLightbox() {
         lightbox.classList.remove("active");
         lightboxImage.src = "";
+
+        document.dispatchEvent(new CustomEvent("lightbox:close"));
     }
 
     closeLightbox.addEventListener("click", closeArtLightbox);
