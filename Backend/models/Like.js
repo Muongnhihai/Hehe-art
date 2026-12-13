@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const likeSchema = new mongoose.Schema({
@@ -19,5 +18,8 @@ likeSchema.index(
     { user: 1, post: 1 },
     { unique: true }
 );
+
+// Index phụ để đếm Like theo bài (giữ nguyên index unique cũ)
+likeSchema.index({ post: 1 });
 
 module.exports = mongoose.model("Like", likeSchema);

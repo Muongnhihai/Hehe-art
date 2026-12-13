@@ -1,4 +1,3 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -7,9 +6,11 @@ const multer = require("multer");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
 
-const cloudinary = require("./cloudinary");
-const User = require("./models/User");
-const Post = require("./models/Post");
+const cloudinary = require("./cloudinary.js");
+const User = require("./models/User.js");
+const Post = require("./models/Post.js");
+const Like = require("./models/Like.js");
+const Comment = require("./models/Comment.js");
 
 const app = express();
 
@@ -31,7 +32,8 @@ app.use(cors({
         return callback(new Error("Origin không được phép: " + origin));
     },
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 86400 // Cho trình duyệt nhớ preflight, giảm request OPTIONS khi gửi token
 }));
 
 app.use(express.json());
@@ -206,6 +208,61 @@ function authenticateToken(req, res, next) {
             message: "Phiên đăng nhập đã hết hạn hoặc không hợp lệ!"
         });
     }
+}
+
+// ===== Module Post Interaction: helper dùng chung =====
+
+// Chỉ nhận chuỗi ObjectId 24 ký tự hex
+function isObjectId(value) {
+    return typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
+}
+
+// Giống authenticateToken nhưng không chặn: token thiếu hoặc sai thì coi là khách
+function optionalAuthenticate(req, res, next) {
+    const authHeader = req.headers.authorization;
+
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+        try {
+            const decoded = jwt.verify(
+                authHeader.split(" ")[1],
+                process.env.JWT_SECRET
+            );
+
+            if (isObjectId(String(decoded.userId))) {
+                req.userId = String(decoded.userId);
+            }
+        } catch (error) {
+            // Bỏ qua: xử lý như người dùng chưa đăng nhập
+        }
+    }
+
+    next();
+}
+
+const COMMENT_MAX_LENGTH = 1000;
+const COMMENT_RATE_LIMIT = 5;          // số bình luận tối đa
+const COMMENT_RATE_WINDOW_MS = 60000;  // trong 60 giây
+const AUTHOR_FIELDS = "username displayName avatarUrl";
+
+// Cursor dạng base64url {createdAt, id}, dùng chung cách của /api/posts
+function decodeCursor(raw) {
+    try {
+        const data = JSON.parse(Buffer.from(String(raw), "base64url").toString("utf8"));
+        const createdAt = new Date(data.createdAt);
+
+        if (isNaN(createdAt.getTime()) || !isObjectId(data.id)) return null;
+
+        return { createdAt, id: data.id };
+    } catch {
+        return null;
+    }
+}
+
+function encodeCursor(doc) {
+    return Buffer.from(JSON.stringify({
+        createdAt: doc.createdAt,
+        id: doc._id.toString()
+    })).toString("base64url");
 }
 
 app.get("/api/profile", authenticateToken, async (req, res) => {
@@ -393,7 +450,7 @@ function escapeRegex(text) {
 }
 // Lấy danh sách bài đăng theo Cursor Pagination
 
-app.get("/api/posts", async (req, res) => {
+app.get("/api/posts", optionalAuthenticate, async (req, res) => {
     try {
         const limit = Math.min(
             Math.max(parseInt(req.query.limit) || 12, 1),
@@ -472,7 +529,7 @@ app.get("/api/posts", async (req, res) => {
 
         // 4. Lấy dữ liệu
         const results = await Post.find(filter)
-            .populate("author", "username")
+            .populate("author", AUTHOR_FIELDS)
             .sort({ createdAt: -1, _id: -1 })
             .limit(limit + 1)
             .lean();
@@ -495,9 +552,35 @@ app.get("/api/posts", async (req, res) => {
             ).toString("base64url");
         }
 
-        // 7. Trả kết quả
+        // 7. Gắn số Like và trạng thái Like của người đang xem (2 truy vấn cho cả trang)
+        const postIds = posts.map(post => post._id);
+
+        const [likeCounts, myLikes] = await Promise.all([
+            postIds.length
+                ? Like.aggregate([
+                    { $match: { post: { $in: postIds } } },
+                    { $group: { _id: "$post", count: { $sum: 1 } } }
+                ])
+                : [],
+            req.userId && postIds.length
+                ? Like.find({ user: req.userId, post: { $in: postIds } })
+                    .select("post")
+                    .lean()
+                : []
+        ]);
+
+        const countMap = new Map(likeCounts.map(row => [String(row._id), row.count]));
+        const likedSet = new Set(myLikes.map(like => String(like.post)));
+
+        const postsWithLikes = posts.map(post => ({
+            ...post,
+            likeCount: countMap.get(String(post._id)) || 0,
+            likedByMe: likedSet.has(String(post._id))
+        }));
+
+        // 8. Trả kết quả
         res.json({
-            posts,
+            posts: postsWithLikes,
             nextCursor,
             hasMore
         });
@@ -532,6 +615,12 @@ app.get("/api/my-posts", authenticateToken, async (req, res) => {
 // Xóa bài đăng của chính mình
 app.delete("/api/posts/:id", authenticateToken, async (req, res) => {
     try {
+        if (!isObjectId(req.params.id)) {
+            return res.status(400).json({
+                message: "ID bài đăng không hợp lệ!"
+            });
+        }
+
         const post = await Post.findOne({
             _id: req.params.id,
             author: req.userId
@@ -544,6 +633,16 @@ app.delete("/api/posts/:id", authenticateToken, async (req, res) => {
         }
 
         await Post.findByIdAndDelete(post._id);
+
+        // Dọn Like và Bình luận của bài (không làm hỏng việc xóa bài nếu lỗi)
+        try {
+            await Promise.all([
+                Like.deleteMany({ post: post._id }),
+                Comment.deleteMany({ post: post._id })
+            ]);
+        } catch (error) {
+            console.error("Không dọn được Like/Comment của bài:", error);
+        }
 
         // Dọn ảnh trên Cloudinary nếu bài viết có lưu public_id
         if (post.imagePublicId) {
@@ -564,6 +663,266 @@ app.delete("/api/posts/:id", authenticateToken, async (req, res) => {
         res.status(500).json({
             message: "Không thể xóa bài đăng!"
         });
+    }
+});
+
+// ===== MODULE POST INTERACTION: LIKE =====
+
+// Like (idempotent: gọi nhiều lần vẫn chỉ có 1 Like)
+app.put("/api/posts/:id/like", authenticateToken, async (req, res) => {
+    try {
+        const postId = req.params.id;
+
+        if (!isObjectId(postId)) {
+            return res.status(400).json({ message: "ID bài đăng không hợp lệ!" });
+        }
+
+        if (!(await Post.exists({ _id: postId }))) {
+            return res.status(404).json({ message: "Không tìm thấy bài đăng!" });
+        }
+
+        try {
+            await Like.updateOne(
+                { post: postId, user: req.userId },
+                { $setOnInsert: { post: postId, user: req.userId } },
+                { upsert: true }
+            );
+        } catch (error) {
+            // Hai request đồng thời cùng chèn: unique index chặn bản thứ hai, coi như đã Like
+            if (error.code !== 11000) throw error;
+        }
+
+        const likeCount = await Like.countDocuments({ post: postId });
+
+        res.json({ liked: true, likeCount });
+
+    } catch (error) {
+        console.error("Lỗi Like:", error);
+        res.status(500).json({ message: "Không thể thích bài đăng!" });
+    }
+});
+
+// Unlike (idempotent)
+app.delete("/api/posts/:id/like", authenticateToken, async (req, res) => {
+    try {
+        const postId = req.params.id;
+
+        if (!isObjectId(postId)) {
+            return res.status(400).json({ message: "ID bài đăng không hợp lệ!" });
+        }
+
+        await Like.deleteOne({ post: postId, user: req.userId });
+
+        const likeCount = await Like.countDocuments({ post: postId });
+
+        res.json({ liked: false, likeCount });
+
+    } catch (error) {
+        console.error("Lỗi Unlike:", error);
+        res.status(500).json({ message: "Không thể bỏ thích bài đăng!" });
+    }
+});
+
+// ===== MODULE POST INTERACTION: COMMENT =====
+
+// Danh sách bình luận (mới nhất trước, cursor pagination)
+app.get("/api/posts/:id/comments", optionalAuthenticate, async (req, res) => {
+    try {
+        const postId = req.params.id;
+
+        if (!isObjectId(postId)) {
+            return res.status(400).json({ message: "ID bài đăng không hợp lệ!" });
+        }
+
+        const limit = Math.min(
+            Math.max(parseInt(req.query.limit) || 20, 1),
+            50
+        );
+
+        const conditions = [{ post: new mongoose.Types.ObjectId(postId) }];
+
+        if (req.query.cursor) {
+            const cursor = decodeCursor(req.query.cursor);
+
+            if (!cursor) {
+                return res.status(400).json({ message: "Cursor không hợp lệ!" });
+            }
+
+            conditions.push({
+                $or: [
+                    { createdAt: { $lt: cursor.createdAt } },
+                    {
+                        createdAt: cursor.createdAt,
+                        _id: { $lt: new mongoose.Types.ObjectId(cursor.id) }
+                    }
+                ]
+            });
+        }
+
+        const isFirstPage = !req.query.cursor;
+
+        const [post, results, total] = await Promise.all([
+            Post.findById(postId).select("author").lean(),
+            Comment.find({ $and: conditions })
+                .populate("author", AUTHOR_FIELDS)
+                .sort({ createdAt: -1, _id: -1 })
+                .limit(limit + 1)
+                .lean(),
+            isFirstPage ? Comment.countDocuments({ post: postId }) : null
+        ]);
+
+        if (!post) {
+            return res.status(404).json({ message: "Không tìm thấy bài đăng!" });
+        }
+
+        const hasMore = results.length > limit;
+        const page = results.slice(0, limit);
+        const viewerId = req.userId || null;
+        const postOwnerId = String(post.author);
+
+        const comments = page.map(comment => ({
+            _id: comment._id,
+            content: comment.content,
+            createdAt: comment.createdAt,
+            author: comment.author || null,
+            canDelete: Boolean(
+                viewerId && (
+                    String(comment.author?._id) === viewerId ||
+                    postOwnerId === viewerId
+                )
+            )
+        }));
+
+        const response = {
+            comments,
+            nextCursor: hasMore ? encodeCursor(page[page.length - 1]) : null,
+            hasMore
+        };
+
+        if (total !== null) response.total = total;
+
+        res.json(response);
+
+    } catch (error) {
+        console.error("Lỗi tải bình luận:", error);
+        res.status(500).json({ message: "Không thể tải bình luận!" });
+    }
+});
+
+// Gửi bình luận
+app.post("/api/posts/:id/comments", authenticateToken, async (req, res) => {
+    try {
+        const postId = req.params.id;
+
+        if (!isObjectId(postId)) {
+            return res.status(400).json({ message: "ID bài đăng không hợp lệ!" });
+        }
+
+        const rawContent = req.body?.content;
+
+        if (typeof rawContent !== "string") {
+            return res.status(400).json({ message: "Nội dung bình luận không hợp lệ!" });
+        }
+
+        const content = rawContent.trim();
+
+        if (!content) {
+            return res.status(400).json({ message: "Bình luận không được để trống!" });
+        }
+
+        if (content.length > COMMENT_MAX_LENGTH) {
+            return res.status(400).json({
+                message: `Bình luận tối đa ${COMMENT_MAX_LENGTH} ký tự!`
+            });
+        }
+
+        const [user, postExists] = await Promise.all([
+            User.findById(req.userId).select(AUTHOR_FIELDS).lean(),
+            Post.exists({ _id: postId })
+        ]);
+
+        if (!user) {
+            return res.status(401).json({ message: "Tài khoản không tồn tại!" });
+        }
+
+        if (!postExists) {
+            return res.status(404).json({ message: "Không tìm thấy bài đăng!" });
+        }
+
+        const recentCount = await Comment.countDocuments({
+            author: user._id,
+            createdAt: { $gte: new Date(Date.now() - COMMENT_RATE_WINDOW_MS) }
+        });
+
+        if (recentCount >= COMMENT_RATE_LIMIT) {
+            return res.status(429).json({
+                message: "Bạn bình luận quá nhanh. Vui lòng thử lại sau ít phút!"
+            });
+        }
+
+        const comment = await Comment.create({
+            post: postId,
+            author: user._id,
+            content
+        });
+
+        res.status(201).json({
+            message: "Đã gửi bình luận!",
+            comment: {
+                _id: comment._id,
+                content: comment.content,
+                createdAt: comment.createdAt,
+                author: user,
+                canDelete: true
+            }
+        });
+
+    } catch (error) {
+        console.error("Lỗi gửi bình luận:", error);
+        res.status(500).json({ message: "Không thể gửi bình luận!" });
+    }
+});
+
+// Xóa bình luận: tác giả bình luận hoặc chủ bài đăng
+app.delete("/api/posts/:postId/comments/:commentId", authenticateToken, async (req, res) => {
+    try {
+        const { postId, commentId } = req.params;
+
+        if (!isObjectId(postId) || !isObjectId(commentId)) {
+            return res.status(400).json({ message: "ID không hợp lệ!" });
+        }
+
+        const comment = await Comment.findOne({ _id: commentId, post: postId })
+            .select("author")
+            .lean();
+
+        if (!comment) {
+            return res.status(404).json({ message: "Không tìm thấy bình luận!" });
+        }
+
+        let allowed = String(comment.author) === req.userId;
+
+        if (!allowed) {
+            allowed = Boolean(await Post.exists({ _id: postId, author: req.userId }));
+        }
+
+        if (!allowed) {
+            return res.status(403).json({
+                message: "Bạn không có quyền xóa bình luận này!"
+            });
+        }
+
+        const result = await Comment.deleteOne({ _id: commentId });
+
+        if (result.deletedCount === 0) {
+            return res.status(404).json({ message: "Bình luận đã được xóa!" });
+        }
+
+        res.json({ message: "Đã xóa bình luận!", commentId });
+
+    } catch (error) {
+        console.error("Lỗi xóa bình luận:", error);
+        res.status(500).json({ message: "Không thể xóa bình luận!" });
     }
 });
 
