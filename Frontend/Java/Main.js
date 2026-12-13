@@ -1,4 +1,3 @@
-
 const API_URL = location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? "http://localhost:3000"
     : "https://hehe-art.vercel.app";
@@ -26,7 +25,9 @@ loader.className = "gallery-loader";
 loader.style.cssText = "text-align:center;padding:16px;box-sizing:border-box;";
 
 if (gallery) {
-    gallery.parentElement.appendChild(loader);
+    // Đặt ngay sau .container (không đặt bên trong) vì .container là flex hàng ngang:
+    // nếu nằm bên trong, loader sẽ nằm bên phải gallery và luôn hiện trên màn hình.
+    gallery.parentElement.insertAdjacentElement("afterend", loader);
 }
 
 // Xác định số cột theo màn hình
@@ -99,6 +100,32 @@ function createArtCard(post) {
     return card;
 }
 
+// Sau khi tải xong một trang, kiểm tra lại xem cuối trang có còn gần màn hình không.
+// IntersectionObserver chỉ báo khi trạng thái thay đổi, nên nếu cuối trang vẫn nằm
+// trong vùng quan sát (hay gặp trên điện thoại vì tranh nhỏ) thì sẽ không tải tiếp.
+function recheckLoader(images, currentId) {
+    const waits = images.map(img => {
+        if (!img || img.complete) return Promise.resolve();
+
+        return new Promise(resolve => {
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+        });
+    });
+
+    // Chờ ảnh có chiều cao thật, tối đa 4 giây
+    Promise.race([
+        Promise.all(waits),
+        new Promise(resolve => setTimeout(resolve, 4000))
+    ]).then(() => {
+        if (currentId !== requestId || !hasMore) return;
+
+        // observe lại sẽ gọi callback ngay với trạng thái hiện tại
+        observer.unobserve(loader);
+        observer.observe(loader);
+    });
+}
+
 // Tải tranh theo từng trang
 async function loadGallery() {
     if (!gallery || isLoading || !hasMore) return;
@@ -153,8 +180,11 @@ async function loadGallery() {
         console.log("Cursor tiếp theo:", data.nextCursor);
 
         // Đưa từng tranh vào cột riêng
+        const newImages = [];
+
         data.posts.forEach(post => {
             const card = createArtCard(post);
+            newImages.push(card.querySelector("img"));
 
             const columnIndex = allCards.length % galleryColumns.length;
             galleryColumns[columnIndex].appendChild(card);
@@ -171,6 +201,7 @@ async function loadGallery() {
         } else {
             loader.style.display = "block";
             loader.textContent = "";
+            recheckLoader(newImages, currentId);
 }
 
     } catch (err) {
