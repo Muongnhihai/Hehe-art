@@ -1254,3 +1254,50 @@ button, input {
         transition: none;
     }
 }
+
+
+/* ==============================
+   11. GALLERY TRÊN ĐIỆN THOẠI
+   2 cột, chữ nhỏ, tên tác giả chỉ hiện trong Lightbox khi nhấn vào tranh.
+   (Số cột do getColumnCount() trong Main.js quyết định.)
+============================== */
+@media (max-width: 650px) {
+    /* Lề hẹp để ảnh to hơn (cần selector #id vì rule cũ #artGallery đặt width theo vw - 48px) */
+    #artGallery {
+        width: calc(100vw - 16px);
+        flex: 0 0 calc(100vw - 16px);
+        padding: 0;
+        gap: 8px;
+    }
+
+    .gallery-loader {
+        width: calc(100vw - 16px);
+    }
+
+    .art-column {
+        gap: 8px;
+    }
+
+    .art-card {
+        margin-bottom: 0;
+    }
+
+    .art-card .art-author {
+        display: none;
+    }
+
+    .art-card .art-caption {
+        margin: 6px 8px 8px;
+        font-size: 12px;
+        line-height: 1.4;
+
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+
+    .art-card .art-caption:empty {
+        display: none;
+    }
+}
