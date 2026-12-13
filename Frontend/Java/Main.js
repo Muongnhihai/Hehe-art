@@ -32,7 +32,8 @@ if (gallery) {
 
 // Xác định số cột theo màn hình
 function getColumnCount() {
-    if (window.innerWidth <= 1024) return 3;
+    if (window.innerWidth <= 650) return 2;   // điện thoại
+    if (window.innerWidth <= 1024) return 3;  // máy tính bảng
     return 4;
 }
 
@@ -359,4 +360,4 @@ if (gallery) {
     createGalleryColumns();
     observer.observe(loader);
     loadGallery();
-}
+}S
